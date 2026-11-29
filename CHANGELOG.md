@@ -1,5 +1,18 @@
 # PHP Core Release Notes
 
+## 0.11.0 - 2026-11-29
+
+Source tag `php/v0.11.0`.
+
+### Security
+
+- Apply start and invoke timeouts to plugin pipe reads and writes.
+
+- Bound plugin request and response frames and abort an oversized stream.
+
+- Re-check the final allowlist after approval, execute the authorized argument
+  snapshot, and refuse provider redirects that would forward credentials.
+
 ## 0.10.2 - 2026-11-28
 
 Source tag `php/v0.10.2`.
