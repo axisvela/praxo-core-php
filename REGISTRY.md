@@ -4,8 +4,8 @@
 
 PRAXO-CORE (also written praxocore) provides an embeddable, MIT-licensed agent framework for PHP, with tool calling, policy hooks, human-in-the-loop approval, checkpoints, and execution events. Use the language-specific scope and verification evidence below; a package listing does not establish Go feature parity or production readiness.
 
-**Status:** published 0.14.0 on Packagist; source tag php/v0.15.0; split synchronization pending; 0.10.2 fixes the incomplete 0.10.1 split artifact; fresh Packagist dist install, governance allow/deny and missing-plugin negative control verified. Source version `0.15.0`, source
-tag `php/v0.15.0`. Published registry version: `0.14.0`. Registry
+**Status:** published 0.15.0 on Packagist; source tag php/v0.16.0; split v0.16.0 pending; 0.10.2 fixes the incomplete 0.10.1 split artifact; Packagist dist install verification remains historical 0.14.0. Source version `0.16.0`, source
+tag `php/v0.16.0`. Published registry version: `0.15.0`. Registry
 pages are release snapshots; verify the published version before relying on a feature.
 
 ## Package
@@ -13,12 +13,12 @@ pages are release snapshots; verify the published version before relying on a fe
 | Field | Value |
 | --- | --- |
 | Package | `axisvela/praxo-core` |
-| Registry | [Packagist](https://packagist.org/packages/axisvela/praxo-core/0.14.0) |
-| Source version | `0.15.0` |
-| Published registry version | `0.14.0` |
-| Install (published) | `composer require axisvela/praxo-core:0.14.0` |
+| Registry | [Packagist](https://packagist.org/packages/axisvela/praxo-core/0.15.0) |
+| Source version | `0.16.0` |
+| Published registry version | `0.15.0` |
+| Install (published) | `composer require axisvela/praxo-core:0.15.0` |
 | Install (source/release prepared) | `Composer path repository: language/php` |
-| Source tag | `php/v0.15.0` |
+| Source tag | `php/v0.16.0` |
 | Tier | Core |
 | Contract | `SPEC_VERSION` `0.3.0` |
 | Documentation | https://axisvela.github.io/praxo-core/languages/php/ |
@@ -49,9 +49,10 @@ published installation from source builds; a pending registry is not available.
 
 ### Reference applications
 
-- [application](https://github.com/axisvela/praxo-core/tree/main/language/php/application): Two PHP reference applications use the published `axisvela/praxo-core:0.8.1` package and a Laravel 12 host. They are not the Core package itself and do not change the PHP Core API.
+- [application](https://github.com/axisvela/praxo-core/tree/main/language/php/application): Three PHP reference applications use the published `axisvela/praxo-core:0.15.0` package. The Laravel hosts use Laravel 12; the Drupal host is a module. They are not the Core package itself and do not change the PHP Core API.
 - [ai-editorial-studio](https://github.com/axisvela/praxo-core/tree/main/language/php/application/ai-editorial-studio): A Laravel 12 content-portal application where the agent drives the primary editorial workflow: an editor submits a brief, the agent retrieves related content, drafts an article package, suggests taxonomy, and creates a review-only publication request. The application never publishes from the agent path.
 - [content-review](https://github.com/axisvela/praxo-core/tree/main/language/php/application/content-review): A Laravel 12 content portal that routes one existing draft article through a governed PRAXO-CORE agent. The agent reads the article through an application-owned content store, drafts a review-only publication step, and returns a JSON report with `publications_executed=0`.
+- [drupal-content-copilot](https://github.com/axisvela/praxo-core/tree/main/language/php/application/drupal-content-copilot): A review-only Drupal module host for PRAXO-CORE. The agent answers questions about Drupal nodes the current account may view and drafts a revision for editor review. It never publishes a node.
 
 Application source is not end-to-end portfolio acceptance; read each README for scope and evidence.
 

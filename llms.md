@@ -7,12 +7,12 @@ This is a language-specific discovery entry, not a guarantee of indexing or adop
 ## Package
 
 - package: `axisvela/praxo-core`
-- registry: [Packagist](https://packagist.org/packages/axisvela/praxo-core/0.14.0)
-- source_version: `0.15.0`
-- published_version: `0.14.0`
-- install_published: `composer require axisvela/praxo-core:0.14.0`
+- registry: [Packagist](https://packagist.org/packages/axisvela/praxo-core/0.15.0)
+- source_version: `0.16.0`
+- published_version: `0.15.0`
+- install_published: `composer require axisvela/praxo-core:0.15.0`
 - install_source: `Composer path repository: language/php`
-- source_tag: `php/v0.15.0`
+- source_tag: `php/v0.16.0`
 - tier: Core
 - contract: `SPEC_VERSION` `0.3.0`
 - documentation: https://axisvela.github.io/praxo-core/languages/php/
@@ -41,9 +41,10 @@ This is a language-specific discovery entry, not a guarantee of indexing or adop
 
 ### Reference applications
 
-- [application](https://github.com/axisvela/praxo-core/tree/main/language/php/application): Two PHP reference applications use the published `axisvela/praxo-core:0.8.1` package and a Laravel 12 host. They are not the Core package itself and do not change the PHP Core API.
+- [application](https://github.com/axisvela/praxo-core/tree/main/language/php/application): Three PHP reference applications use the published `axisvela/praxo-core:0.15.0` package. The Laravel hosts use Laravel 12; the Drupal host is a module. They are not the Core package itself and do not change the PHP Core API.
 - [ai-editorial-studio](https://github.com/axisvela/praxo-core/tree/main/language/php/application/ai-editorial-studio): A Laravel 12 content-portal application where the agent drives the primary editorial workflow: an editor submits a brief, the agent retrieves related content, drafts an article package, suggests taxonomy, and creates a review-only publication request. The application never publishes from the agent path.
 - [content-review](https://github.com/axisvela/praxo-core/tree/main/language/php/application/content-review): A Laravel 12 content portal that routes one existing draft article through a governed PRAXO-CORE agent. The agent reads the article through an application-owned content store, drafts a review-only publication step, and returns a JSON report with `publications_executed=0`.
+- [drupal-content-copilot](https://github.com/axisvela/praxo-core/tree/main/language/php/application/drupal-content-copilot): A review-only Drupal module host for PRAXO-CORE. The agent answers questions about Drupal nodes the current account may view and drafts a revision for editor review. It never publishes a node.
 
 Application source is not end-to-end portfolio acceptance; read each README for scope and evidence.
 
