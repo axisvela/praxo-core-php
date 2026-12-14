@@ -172,6 +172,20 @@ final class RecordingSink implements EventSink
     }
 }
 
+final class FailingSink implements EventSink
+{
+    /** @var list<string> */
+    public array $types = [];
+
+    public function emit(Event $event): void
+    {
+        $this->types[] = $event->type;
+        if ($event->type === 'run.started') {
+            throw new PraxoException('SINK_FAILED', 'sink unavailable');
+        }
+    }
+}
+
 final class FailingModel implements Model
 {
     public function generate(Request $request): Response
@@ -231,6 +245,63 @@ function check(bool $condition, string $message): void
         throw new \RuntimeException($message);
     }
     $passed++;
+}
+
+/**
+ * @return array{0: resource, 1: int, 2: string, 3: string, 4: string}
+ */
+function startRedirectServer(?int $targetPort): array
+{
+    $portFile = tempnam(sys_get_temp_dir(), 'praxo-port-');
+    $hitsFile = tempnam(sys_get_temp_dir(), 'praxo-hits-');
+    $logFile = tempnam(sys_get_temp_dir(), 'praxo-log-');
+    if ($portFile === false || $hitsFile === false || $logFile === false) {
+        throw new \RuntimeException('redirect fixture: temp files unavailable');
+    }
+    $command = [PHP_BINARY, __DIR__ . '/fixtures/redirect_server.php', $portFile, $hitsFile];
+    if ($targetPort !== null) {
+        $command[] = (string) $targetPort;
+    }
+    $descriptors = [
+        0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'],
+        1 => ['file', $logFile, 'a'],
+        2 => ['file', $logFile, 'a'],
+    ];
+    $process = proc_open($command, $descriptors, $pipes);
+    if (!is_resource($process)) {
+        throw new \RuntimeException('redirect fixture: start failed');
+    }
+    $deadline = microtime(true) + 10.0;
+    $port = 0;
+    while (microtime(true) < $deadline) {
+        $raw = trim((string) @file_get_contents($portFile));
+        if ($raw !== '' && ctype_digit($raw)) {
+            $port = (int) $raw;
+            break;
+        }
+        usleep(20000);
+    }
+    if ($port === 0) {
+        proc_terminate($process);
+        proc_close($process);
+        throw new \RuntimeException('redirect fixture: port not ready: ' . (string) @file_get_contents($logFile));
+    }
+    return [$process, $port, $hitsFile, $portFile, $logFile];
+}
+
+/**
+ * @param array{0: resource, 1: int, 2: string, 3: string, 4: string} $server
+ */
+function stopRedirectServer(array $server): void
+{
+    [$process, , $hitsFile, $portFile, $logFile] = $server;
+    proc_terminate($process);
+    proc_close($process);
+    foreach ([$hitsFile, $portFile, $logFile] as $path) {
+        if ($path !== '') {
+            @unlink($path);
+        }
+    }
 }
 
 $call = ToolCallParser::parse('{"name":"echo","input":{"text":"hi"}}');
@@ -339,6 +410,18 @@ try {
     check(false, 'call limit run isolation');
 } catch (PraxoException $error) {
     check($error->praxoCode === 'AGENT_MODEL_CALL_LIMIT', 'call limit run isolation code');
+}
+
+$failedLimit = new CallLimitMiddleware(1, 0);
+$failedRun = new ModelCall('failed');
+$failedLimit->beforeRun(new RunState('failed'));
+$failedLimit->beforeModel($failedRun);
+$failedLimit->afterRun(null, new PraxoException('RUN_FAILED', 'run failed'));
+try {
+    $failedLimit->beforeModel($failedRun);
+    check(true, 'call limit releases failed run');
+} catch (PraxoException $error) {
+    check(false, 'call limit releases failed run state');
 }
 
 $capacityOptions = new AgentOptions(new StaticModel('done'));
@@ -563,6 +646,30 @@ try {
 }
 check($calls === ['first.before', 'second.before', 'first.after', 'second.after'], 'startup cleanup order');
 check($sink->events === [], 'startup emits no run events');
+
+$calls = [];
+$sink = new FailingSink();
+$lifecycle = new LifecycleMiddleware();
+$lifecycle->before = static function (RunState $state) use (&$calls): void {
+    $calls[] = 'acquire';
+};
+$lifecycle->after = static function (?RunResult $result, ?PraxoException $error) use (&$calls): void {
+    $calls[] = 'release:' . ($error?->praxoCode ?? '');
+};
+$options = new AgentOptions(new StaticModel('done'));
+$options->events = $sink;
+$options->middleware = [$lifecycle];
+try {
+    (new Agent($options))->run(new Session('s1'), 'go');
+    check(false, 'startup event failure');
+} catch (PraxoException $error) {
+    check(
+        $error->praxoCode === 'SINK_FAILED' && $error->getMessage() === 'sink unavailable',
+        'startup event failure preserved',
+    );
+}
+check($calls === ['acquire', 'release:SINK_FAILED'], 'startup event cleanup');
+check($sink->types === ['run.started', 'run.failed'], 'startup event failure events');
 
 $calls = [];
 $first = new LifecycleMiddleware();
@@ -1001,6 +1108,54 @@ check(
     'harmovela non-2xx body',
 );
 
+$redirectTarget = startRedirectServer(null);
+$redirectSource = null;
+$redirectError = null;
+$redirectHits = 'pending';
+try {
+    $redirectSource = startRedirectServer($redirectTarget[1]);
+    $redirectSink = new \Praxo\Core\Adapters\HarmovelaSink(
+        'http://127.0.0.1:' . $redirectSource[1],
+    );
+    try {
+        $redirectSink->emit($harmovelaEvent);
+    } catch (PraxoException $error) {
+        $redirectError = $error;
+    }
+    $redirectHits = trim((string) @file_get_contents($redirectTarget[2]));
+} finally {
+    if ($redirectSource !== null) {
+        stopRedirectServer($redirectSource);
+    }
+    stopRedirectServer($redirectTarget);
+}
+check($redirectError !== null, 'harmovela cross-origin redirect refused');
+check($redirectHits === '', 'harmovela redirect target received request');
+
+$otelTarget = startRedirectServer(null);
+$otelSource = null;
+$otelError = null;
+$otelHits = 'pending';
+try {
+    $otelSource = startRedirectServer($otelTarget[1]);
+    $otel = new \Praxo\Core\Adapters\OtelSink(
+        'http://127.0.0.1:' . $otelSource[1] . '/v1/traces',
+    );
+    try {
+        $otel->emit($harmovelaEvent);
+    } catch (PraxoException $error) {
+        $otelError = $error;
+    }
+    $otelHits = trim((string) @file_get_contents($otelTarget[2]));
+} finally {
+    if ($otelSource !== null) {
+        stopRedirectServer($otelSource);
+    }
+    stopRedirectServer($otelTarget);
+}
+check($otelError !== null, 'otel cross-origin redirect refused');
+check($otelHits === '', 'otel redirect target received request');
+
 $anthropicPayload = null;
 $anthropic = new \Praxo\Core\Adapters\Anthropic(
     'claude-test',
@@ -1374,6 +1529,9 @@ check(
     $schemaSpec->parameters['required'] === ['target'] && $schemaSpec->risk === 'write',
     'tool schema',
 );
+
+require __DIR__ . '/portable_config.php';
+require __DIR__ . '/candidate.php';
 
 echo "PHP core tests passed ({$passed})\n";
 

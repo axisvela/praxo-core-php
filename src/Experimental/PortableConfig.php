@@ -56,6 +56,8 @@ final class PortableConfig
 {
     private const API_VERSION = 'praxo.config/v1';
     private const MAX_PORTABLE_INT = 2147483647;
+    private const MAX_INPUT_BYTES = 1048576;
+    private const MAX_DEPTH = 64;
 
     private static function semver(): string
     {
@@ -99,6 +101,15 @@ final class PortableConfig
 
     public static function validateFile(string $path, bool $allowNoPolicy = false): array
     {
+        $size = @filesize($path);
+        if ($size !== false && $size > self::MAX_INPUT_BYTES) {
+            return [[
+                'stage' => 'parse',
+                'code' => 'CONFIG_JSON_TOO_LARGE',
+                'path' => [],
+                'message' => 'configuration exceeds the input limit',
+            ]];
+        }
         return self::validate((string) file_get_contents($path), $allowNoPolicy);
     }
 
@@ -116,6 +127,7 @@ final class PortableConfig
         $agentSpec = $document->agent;
         $extensions = [];
         $skippedExtensions = [];
+        $pendingExtensions = [];
 
         foreach (self::field($agentSpec, 'requirements', []) as $requirement) {
             if (!is_string($requirement) || !$bindings->supportsCapability($requirement)) {
@@ -135,13 +147,7 @@ final class PortableConfig
                 continue;
             }
             $config = self::field($extension, 'config');
-            try {
-                $bindings->extension($id, $config instanceof \stdClass ? $config : new \stdClass());
-            } catch (\Throwable $error) {
-                throw self::failure('CONFIG_EXTENSION_UNRESOLVED', ['extensions'],
-                    'extension binding is not supplied by the host');
-            }
-            $extensions[] = $id;
+            $pendingExtensions[] = [$id, $config instanceof \stdClass ? $config : new \stdClass()];
         }
 
         $modelSpec = $agentSpec->model;
@@ -191,13 +197,12 @@ final class PortableConfig
             $allRegistered = true;
         }
         $limit = self::field(self::field($agentSpec, 'limits'), 'maxSteps');
-        if (is_int($limit)) {
-            if ($maxStepsCeiling !== null && $limit > $maxStepsCeiling) {
-                throw self::failure('CONFIG_LIMIT_EXCEEDS_CEILING', ['agent', 'limits', 'maxSteps'],
-                    'maxSteps exceeds the host ceiling');
-            }
-            $options->maxSteps = $limit;
+        $effectiveMaxSteps = is_int($limit) ? $limit : 8;
+        if ($maxStepsCeiling !== null && $effectiveMaxSteps > $maxStepsCeiling) {
+            throw self::failure('CONFIG_LIMIT_EXCEEDS_CEILING', ['agent', 'limits', 'maxSteps'],
+                'maxSteps exceeds the host ceiling');
         }
+        $options->maxSteps = $effectiveMaxSteps;
         $controls = new ExecutionControls($toolScope, $allowWithoutPolicy, $allRegistered);
         try {
             $agent = new Agent($options, $controls);
@@ -205,11 +210,23 @@ final class PortableConfig
             throw self::failure('CONFIG_ASSEMBLY_FAILED', ['agent'],
                 'governed assembly rejected the resolved configuration');
         }
+        foreach ($pendingExtensions as [$id, $config]) {
+            try {
+                $bindings->extension($id, $config);
+            } catch (\Throwable $error) {
+                throw self::failure('CONFIG_EXTENSION_UNRESOLVED', ['extensions'],
+                    'extension binding is not supplied by the host');
+            }
+            $extensions[] = $id;
+        }
         return new PortableConfigLoadResult($agent, $extensions, $skippedExtensions);
     }
 
     private static function parse(string $data): \stdClass
     {
+        if (strlen($data) > self::MAX_INPUT_BYTES) {
+            throw self::parseError('CONFIG_JSON_TOO_LARGE', 'configuration exceeds the input limit');
+        }
         if (preg_match('//u', $data) !== 1) {
             throw self::parseError('CONFIG_JSON_INVALID_UTF8', 'input is not valid UTF-8');
         }
@@ -221,10 +238,13 @@ final class PortableConfig
             throw self::parseError('CONFIG_JSON_TRAILING', 'trailing data after the JSON object');
         }
         try {
-            $decoded = json_decode($data, false, 512, JSON_THROW_ON_ERROR);
+            $decoded = json_decode($data, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR);
         } catch (\JsonException $error) {
-            $code = $error->getCode() === JSON_ERROR_UTF8
-                ? 'CONFIG_JSON_INVALID_UTF8' : 'CONFIG_JSON_INVALID';
+            $code = match ($error->getCode()) {
+                JSON_ERROR_DEPTH => 'CONFIG_JSON_TOO_DEEP',
+                JSON_ERROR_UTF8 => 'CONFIG_JSON_INVALID_UTF8',
+                default => 'CONFIG_JSON_INVALID',
+            };
             throw self::parseError($code, 'configuration is not valid JSON');
         }
         if (!$decoded instanceof \stdClass) {
