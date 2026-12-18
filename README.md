@@ -14,9 +14,8 @@ adding a Python or Go sidecar. It is not an HTTP user agent, crawler, hosted
 agent service, or model provider.
 
 - `SPEC_VERSION`: `0.3.0`
-- Framework version: `0.18.1`
-- Published package: `axisvela/praxo-core@0.16.0` on Packagist, from split
-  tag `v0.16.0` at commit `cb47303`.
+- Framework version: `0.19.0`
+- Registry: `axisvela/praxo-core` on Packagist (published index may lag source).
 - Tier: core
 - License: MIT
 - Dependencies: none beyond the PHP standard library
@@ -25,8 +24,8 @@ agent service, or model provider.
 
 ## Get started
 
-Install the corrected release package. Version `0.10.1` omitted a required runtime
-file; `0.16.0` includes the complete runtime and isolated packaging regressions.
+Install the package. The current source includes the complete runtime and
+isolated packaging regressions.
 
 ```bash
 composer require axisvela/praxo-core
@@ -142,6 +141,17 @@ parallel tool dispatch. The Core prepares and authorizes each call, then the
 batch invoker owns execution and returns results in call order. The native test
 uses PHP Fibers; the Core itself does not create threads.
 
+PII middleware redacts model content strings, content-block text, historical
+tool-call arguments, and tool results. By default, content-block
+`imageUrl`/`data` fields and event-sink payloads remain unchanged;
+`PiiBlockPolicy` applies explicit keep/drop/reject decisions to structured
+fields, and `PiiRedactedSink` redacts copies of emitted event data without
+mutating the original event or execution arguments. Regex rules are not a
+complete DLP system. Provider and HTTP MCP header values reject line breaks and
+invalid header names. Provider and event-sink HTTP responses are limited to
+16 MiB; provider streams and HTTP MCP responses are limited to 64 MiB, including
+error bodies.
+
 ## Adapters and integrations
 
 <details>
@@ -208,7 +218,7 @@ composer validate --strict --no-check-publish
 
 ### Release
 
-Tag shape: `php/v0.18.1`. The tag targets `SPEC_VERSION` `0.3.0`. See
+Tag shape: `php/v0.19.0`. The tag targets `SPEC_VERSION` `0.3.0`. See
 [CHANGELOG.md](CHANGELOG.md) for per-release changes and compatibility notes.
 
 </details>
@@ -222,7 +232,7 @@ Tag shape: `php/v0.18.1`. The tag targets `SPEC_VERSION` `0.3.0`. See
 - Registry introduction: [REGISTRY.md](https://github.com/axisvela/praxo-core/blob/main/language/php/REGISTRY.md)
 - Machine-readable entry: [llms.txt](https://github.com/axisvela/praxo-core/blob/main/language/php/llms.txt) and [llms.md](https://github.com/axisvela/praxo-core/blob/main/language/php/llms.md)
 - Coding-agent contract: [docs/getting-started/coding-agents.md](https://github.com/axisvela/praxo-core/blob/main/docs/getting-started/coding-agents.md)
-- Registry: [Packagist](https://packagist.org/packages/axisvela/praxo-core/0.16.0)
+- Registry: [Packagist](https://packagist.org/packages/axisvela/praxo-core)
 - Community: [Language repository (examples and targeted content)](https://github.com/axisvela/praxo-core-php) · [X](https://x.com/axisvela) · [Weibo](https://weibo.com/u/1936025761) · [LinkedIn](https://www.linkedin.com/company/axisvela/) · [Facebook](https://www.facebook.com/profile.php?id=61596905732406) · [YouTube](https://www.youtube.com/@axisvela) · [Discord](https://discord.com/channels/1575163993767809064/1575164343148875977) · [GitHub Discussions](https://github.com/axisvela/praxo-core/discussions) · [GitHub Issues](https://github.com/axisvela/praxo-core/issues) · [Documentation](https://axisvela.github.io/praxo-core/) · [Architect](https://axisvela.architect.pub)
 
 ## Community
