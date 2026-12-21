@@ -8,10 +8,10 @@ This is a language-specific discovery entry, not a guarantee of indexing or adop
 
 - package: `axisvela/praxo-core`
 - registry: [Packagist](https://packagist.org/packages/axisvela/praxo-core)
-- version: `0.22.0`
+- version: `0.23.0`
 - install: `composer require axisvela/praxo-core`
 - install_source: `Composer path repository: language/php`
-- source_tag: `php/v0.22.0`
+- source_tag: `php/v0.23.0`
 - tier: Core
 - contract: `SPEC_VERSION` `0.3.0`
 - documentation: https://axisvela.github.io/praxo-core/languages/php/
@@ -59,7 +59,7 @@ Application source is not end-to-end portfolio acceptance; read each README for 
 - Gemini model: native (`Praxo\Core\Adapters\Gemini`; implements `StreamingModel` with Gemini SSE)
 - MCP client: native (`Praxo\Core\Adapters\MCPClient`; stdio, plus `HttpMCPTransport` for Streamable HTTP 2025-03-26)
 - Harmovela sink: native (`Praxo\Core\Adapters\HarmovelaSink`)
-- OpenTelemetry sink: native (transport seam) (`OtelSink`; caller supplies OTLP/HTTP transport)
+- OpenTelemetry sink: native (transport seam) (`OtelSink` and `OtelMetrics`; caller supplies OTLP/HTTP transport)
 - Subagent delegation: native (synchronous seam) (`SubagentManager::run`; no asynchronous manager)
 - Retriever: native (`Document`, `Retriever`, `FuncRetriever`)
 
